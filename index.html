@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval' 'unsafe-eval' 'sha256-aIq/i00mXzaBBg7lo9o/hgT8fIGx19zUuJpXywjzoY0='; connect-src 'self' blob: data:; worker-src blob:; media-src blob: data:; img-src 'self' blob: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="copyright" content="© 2026 Single Seven. Todos los derechos reservados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Dino Destruction: demo</title>
+<link rel="icon" href="icono.webp">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b0f33;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+#marco{position:fixed;inset:0;margin:auto;width:min(100vw,calc(100vh*2.2));height:min(100vh,calc(100vw/1.33));background:#2c1a55}
+@supports(height:100dvh){#marco{width:min(100vw,calc(100dvh*2.2));height:min(100dvh,calc(100vw/1.33))}}
+#girar{position:fixed;inset:0;display:none;place-content:center;justify-items:center;gap:22px;padding:28px;text-align:center;background:linear-gradient(#5a34a8,#24124d);z-index:3}
+#girar p{margin:0;font-size:22px;font-weight:700;line-height:1.3;max-width:18ch}
+#girar button{border:0;border-radius:28px;padding:16px 28px;background:#ffc02e;color:#3a2200;font:700 18px/1.2 inherit;font-family:inherit}
+#girar button[hidden]{display:none}
+#girar svg{width:92px;height:92px}
+@media (orientation:portrait) and (pointer:coarse){#girar{display:grid}}
+#juego{display:block;width:100%;height:100%;outline:0;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#carga{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;background:linear-gradient(#5a34a8,#24124d);transition:opacity .4s}
+#carga.lista{opacity:0;pointer-events:none}
+#carga img{width:112px;height:112px;border-radius:26px}
+#barra{width:220px;height:10px;border-radius:5px;background:#ffffff24;overflow:hidden}
+#barra i{display:block;height:100%;width:0;background:#ff9d1f;transition:width .2s}
+#texto{margin:0;font-size:16px;line-height:1.4;max-width:30ch;font-variant-numeric:tabular-nums}
+#ficha{position:absolute;inset:auto 16px 24px;display:none;padding:18px;border-radius:14px;background:#177a48;color:#fff;font-size:18px;font-weight:700;text-align:center;text-decoration:none}
+</style>
+</head>
+<body>
+<div id="marco">
+<canvas id="juego" tabindex="-1"></canvas>
+<div id="carga"><img src="icono.webp" alt="Dino Destruction" width="112" height="112"><div id="barra"><i></i></div><p id="texto" role="status"></p></div>
+<a id="ficha" target="_blank" rel="noopener"></a>
+</div>
+<div id="girar"><svg viewBox="0 0 92 92" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="10" y="30" width="72" height="40" rx="7"/><path d="M26 16c12-9 30-9 41 1m1-11v12H56"/></svg><p id="gira"></p><button id="entera" type="button" hidden></button></div>
+<script>
+(function(){
+var es=/^(es|ca|eu|gl)/i.test(navigator.language||"es");
+var t=es?{c:"Cargando",p:"Abriendo la ciudad",r:"Gira el celular para jugar",f:"Jugar en pantalla completa",w:"Este navegador no puede mostrar el juego. Prueba con Chrome, Edge o Safari actualizados.",e:"No se pudo cargar la demo. Revisa tu conexión y vuelve a intentarlo.",g:"Abrir en Google Play"}:{c:"Loading",p:"Opening the city",r:"Turn your phone sideways to play",f:"Play full screen",w:"This browser can't run the game. Try an up-to-date Chrome, Edge or Safari.",e:"The demo couldn't load. Check your connection and try again.",g:"Open in Google Play"};
+document.documentElement.lang=es?"es":"en";
+var lienzo=document.getElementById("juego"),carga=document.getElementById("carga"),relleno=document.querySelector("#barra i"),texto=document.getElementById("texto"),ficha=document.getElementById("ficha");
+function fallo(m){carga.classList.remove("lista");document.getElementById("barra").style.display="none";texto.textContent=m;}
+window.demoAbrirFicha=function(url){
+var v=window.open(url,"_blank");
+if(v){v.opener=null;return;}
+ficha.href=url;ficha.textContent=t.g;ficha.style.display="block";
+ficha.onclick=function(){ficha.style.display="none";};
+};
+window.demoEstado=function(estado){
+if(estado==="lista")carga.classList.add("lista");
+document.documentElement.dataset.demo=estado;
+};
+document.getElementById("gira").textContent=t.r;
+var entera=document.getElementById("entera"),raiz=document.documentElement;
+entera.textContent=t.f;
+if(raiz.requestFullscreen&&screen.orientation&&screen.orientation.lock){
+entera.hidden=false;
+entera.onclick=function(){raiz.requestFullscreen({navigationUI:"hide"}).then(function(){return screen.orientation.lock("landscape");}).catch(function(){});};
+}
+texto.textContent=t.c;
+var piezas={},sello={"v":60000,"s":"R1N0B/q5zwO/ycV65gl5zw==","r":["7PfD4UvpPKmbmhTkhUSnyzZJ4v+zX7q/3aWyZgYxbfvrZatCSQ+d1QgK5g3Rd2w0lqVCsO7zgbTK+3ZU"],"p":[["dataUrl","d7dffb423d37201fa03cb093447a0dbd.bin",39068421],["frameworkUrl","b930edc4e3d33635b1d9b87534d887b4.bin",72219],["codeUrl","7ab406838902bce2d0e8c92572916139.bin",6019136]],"m":["www.singleseven.lat","singleseven.lat","arielner.github.io"]};
+function ajena(){
+fallo(es?"Esta copia no es oficial. Juega la demo gratis en la web de Single Seven.":"This copy isn't official. Play the free demo on the Single Seven website.");
+var a=document.createElement("a");
+a.href="https://www.singleseven.lat/";a.target="_top";a.textContent="singleseven.lat";
+a.style.cssText="color:inherit;font-size:20px;font-weight:700";
+carga.appendChild(a);
+}
+function marcoPropio(){
+if(window.top===window.self)return true;
+var o=location.ancestorOrigins,l=o&&o.length?Array.prototype.slice.call(o):[document.referrer];
+return l.every(function(x){try{return sello.m.indexOf(new URL(x).hostname)>=0;}catch(e){return false;}});
+}
+function bytes(b){return Uint8Array.from(atob(b),function(c){return c.charCodeAt(0);});}
+function clave(b){return crypto.subtle.importKey("raw",b,"AES-GCM",false,["decrypt"]);}
+function descifrar(k,b){return crypto.subtle.decrypt({name:"AES-GCM",iv:b.subarray(0,12)},k,b.subarray(12));}
+function llaveDelSitio(){
+return crypto.subtle.importKey("raw",new TextEncoder().encode(location.hostname),"PBKDF2",false,["deriveBits"]).then(function(k){
+return crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:bytes(sello.s),iterations:sello.v},k,256);
+}).then(clave).then(function(k){
+return sello.r.reduce(function(antes,r){return antes.catch(function(){return descifrar(k,bytes(r));});},Promise.reject());
+}).then(clave);
+}
+function bajar(){
+var total=sello.p.reduce(function(a,p){return a+p[2];},0),van=0;
+return Promise.all(sello.p.map(function(p){
+return fetch("Build/"+p[1]).then(function(r){
+if(!r.ok||!r.body)throw new Error("HTTP "+r.status);
+var datos=new Uint8Array(p[2]),pos=0,lector=r.body.getReader();
+return (function sigue(){
+return lector.read().then(function(t2){
+if(t2.done){if(pos!==p[2])throw new Error("incompleto");return datos;}
+datos.set(t2.value,pos);pos+=t2.value.length;van+=t2.value.length;
+relleno.style.width=Math.round(van/total*90)+"%";
+texto.textContent=t.c+" "+Math.round(van/total*100)+" %";
+return sigue();
+});
+})();
+});
+}));
+}
+if(!document.createElement("canvas").getContext("webgl2")){fallo(t.w);return;}
+var guion=document.createElement("script");
+guion.src="Build/4c6ed46defacb71c8f0abae35ea41f86.loader.js";
+guion.onerror=function(){fallo(t.e);};
+guion.onload=function(){
+createUnityInstance(lienzo,{
+dataUrl:piezas.dataUrl,
+frameworkUrl:piezas.frameworkUrl,
+codeUrl:piezas.codeUrl,
+streamingAssetsUrl:"StreamingAssets",
+companyName:"Single seven",
+productName:"Dino Destruccion",
+productVersion:"1.0.0",
+cacheControl:function(){return "no-store";},
+devicePixelRatio:Math.min(window.devicePixelRatio||1,Math.max(1,(/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)?900:1440)/Math.min(innerWidth,innerHeight))),
+showBanner:function(m,tipo){if(tipo==="error")fallo(t.e);console.warn(m);}
+},function(p){
+relleno.style.width=Math.round(90+p*10)+"%";
+texto.textContent=t.p;
+}).then(function(u){Object.keys(piezas).forEach(function(k){URL.revokeObjectURL(piezas[k]);});}).catch(function(e){console.error(e);fallo(t.e);});
+};
+if(!marcoPropio()||!window.crypto||!crypto.subtle){ajena();return;}
+llaveDelSitio().then(function(k){
+return bajar().then(function(l){
+return Promise.all(l.map(function(b,i){
+return descifrar(k,b).then(function(d){piezas[sello.p[i][0]]=URL.createObjectURL(new Blob([d]));});
+}));
+}).then(function(){document.body.appendChild(guion);}).catch(function(e){console.error(e);fallo(t.e);});
+},ajena);
+})();
+</script>
+</body>
+</html>
